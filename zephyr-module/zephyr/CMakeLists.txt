@@ -423,6 +423,19 @@ if(CONFIG_QT_NETWORK)
         "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_poll.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_network_proxy.cpp"
     )
+    # QNetworkInterface's interface list (qtbase's qnetworkinterface_zephyr.cpp
+    # calls it through a weak reference).  A Qt built from an older qtbase has
+    # neither the header nor the call: without the file such an app builds and
+    # QNetworkInterface lists nothing, as before.
+    if(EXISTS "${_qza_network_private}/QtNetwork/private/qnetworkinterface_zephyr_p.h")
+        target_sources(app PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_netif.c")
+    else()
+        message(WARNING
+            "qt-zephyr-port: ${QT_ZEPHYR_PREFIX} has no "
+            "QtNetwork/private/qnetworkinterface_zephyr_p.h; QNetworkInterface "
+            "will list no interfaces.  Rebuild Qt from the qtbase of this "
+            "repository to get them.")
+    endif()
     # The layouts in stage1-net-shim are those of aarch64 (8-byte pointers),
     # the only target whose build script uses the shim (WITH_NETWORK=1 in
     # build-qt-zephyr-rpi4.sh).  On a 32-bit board the check would fail
