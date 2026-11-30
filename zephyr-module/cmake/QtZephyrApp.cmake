@@ -189,11 +189,18 @@ function(_qt_zephyr_quick3d_materials _qzm_target)
         "  file(WRITE \"${_qzm_qrc}\" \"<RCC><qresource prefix=\\\"/\\\"></qresource></RCC>\\n\")\n"
         "  message(STATUS \"qt_zephyr_app: shadergen generated no materials for ${_qzm_target}\")\n"
         "endif()\n")
+    # The wrapper is empty except on Windows hosts.  Written inline as
+    # COMMAND "" shadergen ..., the empty first word makes CMake (3.28)
+    # drop the whole command line, so shadergen would never run.  Expanded from
+    # an unquoted list (as qt6_add_materials() does), the empty element
+    # goes away instead.
     _qt_internal_get_tool_wrapper_script_path(_qzm_wrapper)
+    set(_qzm_shadergen_command
+        COMMAND "${_qzm_wrapper}" "$<TARGET_FILE:${QT_CMAKE_EXPORT_NAMESPACE}::shadergen>"
+                -C "${PROJECT_SOURCE_DIR}" -o "${_qzm_out_dir}" -r generated_qz_materials.qrc ${ARGN})
     add_custom_command(
         OUTPUT "${_qzm_qrc}"
-        COMMAND "${_qzm_wrapper}" "$<TARGET_FILE:${QT_CMAKE_EXPORT_NAMESPACE}::shadergen>"
-                -C "${PROJECT_SOURCE_DIR}" -o "${_qzm_out_dir}" -r generated_qz_materials.qrc ${ARGN}
+        ${_qzm_shadergen_command}
         COMMAND ${CMAKE_COMMAND} -P "${_qzm_empty}"
         DEPENDS $<TARGET_FILE:${QT_CMAKE_EXPORT_NAMESPACE}::shadergen> ${ARGN}
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
