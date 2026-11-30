@@ -17,6 +17,12 @@
 #     qtbase change that gives QZephyrScreen a 32-bit depth for
 #     Format_RGBX8888 (without it the screen reports 16 bit and the EGL
 #     window surface is refused).
+#   - WITH_NETWORK=1: QtNetwork (FEATURE_network=ON).  picolibc has no socket
+#     headers, so Stage 1 compiles Qt against stand-ins with Zephyr v4.5.0's
+#     layouts (zephyr-module/stage1-net-shim); the sockets themselves come
+#     from Zephyr in Stage 2 (CONFIG_QT_NETWORK=y, plus the network driver
+#     and stack settings of the application).  The default PREFIX and
+#     BUILD_DIR get a "-net" suffix (after "-gl").
 # Stage 2 must select CONFIG_PICOLIBC=y (the SDK ships no newlib for AArch64).
 # The caveats at the top of build-qt-zephyr-am62p.sh (architecture_test, the
 # Zephyr event dispatcher) apply here too.
@@ -34,9 +40,16 @@ case "$WITH_GL" in
 esac
 GL_SUFFIX=""
 [ "$WITH_GL" = "1" ] && GL_SUFFIX="-gl"
-PREFIX="${PREFIX:-${HOME}/qt-zephyr-rpi4${GL_SUFFIX}}"
+WITH_NETWORK="${WITH_NETWORK:-0}"
+case "$WITH_NETWORK" in
+    0|1) ;;
+    *) echo "Error: WITH_NETWORK must be 0 or 1 (got '$WITH_NETWORK')" >&2; exit 1 ;;
+esac
+NET_SUFFIX=""
+[ "$WITH_NETWORK" = "1" ] && NET_SUFFIX="-net"
+PREFIX="${PREFIX:-${HOME}/qt-zephyr-rpi4${GL_SUFFIX}${NET_SUFFIX}}"
 QT_SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BUILD_DIR="${BUILD_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/build-qt-zephyr-rpi4${GL_SUFFIX}}"
+BUILD_DIR="${BUILD_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/build-qt-zephyr-rpi4${GL_SUFFIX}${NET_SUFFIX}}"
 YAKOGL_DIR="${YAKOGL_DIR:-${HOME}/org/yakogl}"
 ZEPHYR_SDK_INSTALL_DIR="${ZEPHYR_SDK_INSTALL_DIR:-${HOME}/org/zephyrproject/zephyr-sdk-1.0.1}"
 ZEPHYR_BASE="${ZEPHYR_BASE:-${HOME}/org/zephyrproject/zephyrproject/zephyr}"
@@ -59,6 +72,14 @@ fi
 [ -d "$ZEPHYR_BASE/include/zephyr" ] \
     || error "Zephyr source headers not found under $ZEPHYR_BASE/include/zephyr"
 [ -d "$QT_HOST_PATH" ] || error "QT_HOST_PATH (host Qt6 tools) not found at $QT_HOST_PATH"
+
+NET_SHIM_DIR="$QT_SOURCE_DIR/zephyr-module/stage1-net-shim"
+NET_TOOLCHAIN_INC=""
+if [ "$WITH_NETWORK" = "1" ]; then
+    [ -f "$NET_SHIM_DIR/zephyr_net_shim.h" ] \
+        || error "Stage 1 network headers not found under $NET_SHIM_DIR"
+    NET_TOOLCHAIN_INC="include_directories(BEFORE SYSTEM \"$NET_SHIM_DIR\")"
+fi
 
 mkdir -p "$BUILD_DIR"
 
@@ -117,7 +138,7 @@ if [ "$WITH_GL" = "1" ]; then
     )
 fi
 
-info "Configuring Qt6 cross-build for Raspberry Pi 4 (Cortex-A72), WITH_GL=$WITH_GL..."
+info "Configuring Qt6 cross-build for Raspberry Pi 4 (Cortex-A72), WITH_GL=$WITH_GL, WITH_NETWORK=$WITH_NETWORK..."
 info "  source:      $QT_SOURCE_DIR"
 info "  build:       $BUILD_DIR"
 info "  prefix:      $PREFIX"
@@ -130,6 +151,11 @@ elif [ -e "$PREFIX/yakogl-sdk/lib/libEGL.a" ]; then
     # A GL install left here: Stage 2's OpenGL check looks for that file, and
     # would pass against a prefix that has no GL-enabled Qt libraries.
     info "WARNING: $PREFIX has yakogl-sdk/ from a WITH_GL=1 run; use another PREFIX or remove it"
+fi
+if [ "$WITH_NETWORK" = "0" ] && [ -e "$PREFIX/lib/libQt6Network.a" ]; then
+    # A network install left here (the prefix is not cleaned): an application
+    # with CONFIG_QT_NETWORK=y would link it against this build's QtCore.
+    info "WARNING: $PREFIX has libQt6Network.a from a WITH_NETWORK=1 run; use another PREFIX or remove it"
 fi
 
 cat > "$BUILD_DIR/zephyr-rpi4-toolchain.cmake" <<EOF
@@ -210,6 +236,8 @@ add_compile_definitions(
 # path so the shims take precedence for these specific headers without
 # affecting any other resolution.
 include_directories(BEFORE SYSTEM "$QT_SOURCE_DIR/qtbase/mkspecs/zephyr-aarch64-g++/stage1-shim")
+# WITH_NETWORK=1: the socket headers (zephyr-module/stage1-net-shim).
+$NET_TOOLCHAIN_INC
 $GL_TOOLCHAIN_INC
 set(CMAKE_C_FLAGS_INIT   "\${CPU_FLAGS}")
 set(CMAKE_CXX_FLAGS_INIT "\${CPU_FLAGS}")
@@ -307,7 +335,8 @@ CMAKE_OPTS=(
     # linking then fails with undefined _TIFFmalloc / _TIFFmemcpy / ...
     -DFEATURE_tiff=OFF
     -DFEATURE_library=OFF
-    -DFEATURE_network=OFF
+    # QtNetwork: WITH_NETWORK (the socket headers are in the toolchain file).
+    -DFEATURE_network=$([ "$WITH_NETWORK" = "1" ] && echo ON || echo OFF)
     # OpenGL / EGL: GL_OPTS above (off, or YakoGL's headers with WITH_GL=1).
     "${GL_OPTS[@]}"
     # (Matters only if EGL is turned on.)  With EGL found Qt auto-enables its Unix EGL platform plugins (eglfs,
@@ -327,8 +356,9 @@ CMAKE_OPTS=(
     # bytecode interpreter only -- plenty fast for embedded UIs.
     -DFEATURE_qml_jit=OFF
     # The QML network loader needs QNetworkAccessManager (qtbase
-    # FEATURE_network=OFF for us), so cut it from QML too.  Apps that
-    # ship their own qrc:/ resources do not need the network path.
+    # FEATURE_network is OFF unless WITH_NETWORK=1), so cut it from QML too;
+    # it stays off with WITH_NETWORK=1, where it has not been tried.  Apps
+    # that ship their own qrc:/ resources do not need the network path.
     -DFEATURE_qml_network=OFF
     -DFEATURE_openssl=OFF
     -DFEATURE_pch=OFF

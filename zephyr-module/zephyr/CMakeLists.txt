@@ -421,7 +421,17 @@ if(CONFIG_QT_NETWORK)
     target_sources(app PRIVATE
         "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_network_stubs.c"
         "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_poll.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_network_proxy.cpp"
     )
+    # The layouts in stage1-net-shim are those of aarch64 (8-byte pointers),
+    # the only target whose build script uses the shim (WITH_NETWORK=1 in
+    # build-qt-zephyr-rpi4.sh).  On a 32-bit board the check would fail
+    # although Qt there was not built against the shim.
+    if(CONFIG_ARM64)
+        target_sources(app PRIVATE
+            "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_network_abi_check.cpp"
+        )
+    endif()
     if(CONFIG_QT_TLS)
         target_sources(app PRIVATE
             "${CMAKE_CURRENT_LIST_DIR}/../src/qzephyr_tls_socket.cpp"
