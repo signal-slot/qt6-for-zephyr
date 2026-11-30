@@ -174,12 +174,13 @@ function(qt_zephyr_app)
     endfunction()
 
 
-# qt6_add_materials() with one difference: a scene shadergen's QML parser
+# qt6_add_materials() with two differences.  A scene shadergen's QML parser
 # cannot evaluate (the lights example binds its materials through
 # expressions) yields no .qrc at all, and rcc then fails the build.  The
 # same shadergen command runs here, followed by a step that writes an empty
 # resource file when none was produced; the materials of such a scene come
-# from console harvesting instead (tools/harvest-shaders.py).
+# from console harvesting instead (tools/harvest-shaders.py).  And -C is the
+# directory that calls qt_add_qml_module(), not PROJECT_SOURCE_DIR (below).
 function(_qt_zephyr_quick3d_materials _qzm_target)
     set(_qzm_out_dir "${CMAKE_CURRENT_BINARY_DIR}/.rcc")
     set(_qzm_qrc "${_qzm_out_dir}/generated_qz_materials.qrc")
@@ -194,10 +195,15 @@ function(_qt_zephyr_quick3d_materials _qzm_target)
     # drop the whole command line, so shadergen would never run.  Expanded from
     # an unquoted list (as qt6_add_materials() does), the empty element
     # goes away instead.
+    # The QML files are relative to the directory that calls
+    # qt_add_qml_module(), not to the project's: with a module declared in
+    # a subdirectory, -C "${PROJECT_SOURCE_DIR}" made shadergen look for them
+    # at the top: with none there, it found no input file and failed the
+    # build.
     _qt_internal_get_tool_wrapper_script_path(_qzm_wrapper)
     set(_qzm_shadergen_command
         COMMAND "${_qzm_wrapper}" "$<TARGET_FILE:${QT_CMAKE_EXPORT_NAMESPACE}::shadergen>"
-                -C "${PROJECT_SOURCE_DIR}" -o "${_qzm_out_dir}" -r generated_qz_materials.qrc ${ARGN})
+                -C "${CMAKE_CURRENT_SOURCE_DIR}" -o "${_qzm_out_dir}" -r generated_qz_materials.qrc ${ARGN})
     add_custom_command(
         OUTPUT "${_qzm_qrc}"
         ${_qzm_shadergen_command}
