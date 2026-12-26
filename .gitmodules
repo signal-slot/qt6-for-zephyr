@@ -82,7 +82,7 @@
 	depends = qtbase
 	recommends = qtdeclarative
 	path = qtsensors
-	url = https://code.qt.io/qt/qtsensors.git
+	url = ../qtsensors-for-zephyr.git
 	branch = dev
 	status = addon
 [submodule "qtconnectivity"]
@@ -116,13 +116,13 @@
 	depends = qtbase
 	recommends = qtserialport
 	path = qtserialbus
-	url = https://code.qt.io/qt/qtserialbus.git
+	url = ../qtserialbus-for-zephyr.git
 	branch = dev
 	status = addon
 [submodule "qtserialport"]
 	depends = qtbase
 	path = qtserialport
-	url = https://code.qt.io/qt/qtserialport.git
+	url = ../qtserialport-for-zephyr.git
 	branch = dev
 	status = addon
 [submodule "qtwebsockets"]
