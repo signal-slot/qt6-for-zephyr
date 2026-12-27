@@ -226,7 +226,7 @@
 [submodule "qtcoap"]
 	depends = qtbase
 	path = qtcoap
-	url = https://code.qt.io/qt/qtcoap.git
+	url = ../qtcoap-for-zephyr.git
 	branch = dev
 	status = addon
 [submodule "qtmqtt"]
