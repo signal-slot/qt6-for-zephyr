@@ -252,7 +252,7 @@
 	depends = qtbase
 	recommends = qtwebsockets
 	path = qthttpserver
-	url = https://code.qt.io/qt/qthttpserver.git
+	url = ../qthttpserver-for-zephyr.git
 	branch = 6.12
 	status = addon
 [submodule "qtquick3dphysics"]
