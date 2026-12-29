@@ -239,7 +239,7 @@
 [submodule "qtopcua"]
 	depends = qtbase qtdeclarative
 	path = qtopcua
-	url = https://code.qt.io/qt/qtopcua.git
+	url = ../qtopcua-for-zephyr.git
 	branch = dev
 	status = addon
 [submodule "qtlanguageserver"]
