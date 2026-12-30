@@ -116,7 +116,7 @@
 	depends = qtbase
 	recommends = qtdeclarative
 	path = qtconnectivity
-	url = https://code.qt.io/qt/qtconnectivity.git
+	url = ../qtconnectivity-for-zephyr.git
 	branch = 6.8
 	status = addon
 [submodule "qtwayland"]
